@@ -1,0 +1,33 @@
+<?php
+require_once __DIR__.'/../includes/auth.php'; require_once __DIR__.'/../config/database.php'; require_role(['admin','receptionist','stylist']);
+$user=session_user(); $page_title='Appointments'; $id=(int)($_GET['id']??0);
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ if(!verify_csrf($_POST['csrf_token']??'')){set_flash('danger','Security check failed.');header('Location: appointments.php');exit;}
+ $action=$_POST['action']??'save';
+ if($action==='delete' && $id){$st=$conn->prepare("UPDATE appointments SET status='cancelled' WHERE id=?");$st->bind_param('i',$id);$st->execute();$st->close();set_flash('success','Appointment cancelled.');header('Location: appointments.php');exit;}
+ $client=(int)$_POST['client_id'];$service=(int)$_POST['service_id'];$staff=(int)$_POST['staff_id'];$date=$_POST['appointment_date'];$start=$_POST['start_time'];$status=$_POST['status']??'pending';$notes=trim($_POST['notes']??'');
+ $q=$conn->prepare("SELECT duration FROM services WHERE id=?");$q->bind_param('i',$service);$q->execute();$svc=$q->get_result()->fetch_assoc();$q->close();
+ $duration=(int)($svc['duration']??60);$end=date('H:i:s',strtotime($start)+$duration*60);
+ if(strtotime($date.' '.$start)<time()){set_flash('danger','Appointments cannot be booked in the past.');header('Location: appointments.php');exit;}
+ $q=$conn->prepare("SELECT COUNT(*) c FROM appointments WHERE staff_id=? AND appointment_date=? AND status NOT IN('cancelled') AND start_time < ? AND end_time > ? AND id<>?");
+ $q->bind_param('isssi',$staff,$date,$end,$start,$id);$q->execute();$over=(int)$q->get_result()->fetch_assoc()['c'];$q->close();
+ if($over){set_flash('danger','This stylist already has an overlapping appointment.');header('Location: appointments.php');exit;}
+ if($id){$st=$conn->prepare("UPDATE appointments SET client_id=?,service_id=?,staff_id=?,appointment_date=?,start_time=?,end_time=?,status=?,notes=? WHERE id=?");$st->bind_param('iiisssssi',$client,$service,$staff,$date,$start,$end,$status,$notes,$id);}
+ else {$st=$conn->prepare("INSERT INTO appointments(client_id,service_id,staff_id,appointment_date,start_time,end_time,status,notes) VALUES(?,?,?,?,?,?,?,?)");$st->bind_param('iiisssss',$client,$service,$staff,$date,$start,$end,$status,$notes);}
+ if(!$st->execute())set_flash('danger','Database error: '.$st->error);else set_flash('success',$id?'Appointment updated.':'Appointment booked.');$st->close();header('Location: appointments.php');exit;
+}
+$edit=null;if($id){$st=$conn->prepare("SELECT * FROM appointments WHERE id=?");$st->bind_param('i',$id);$st->execute();$edit=$st->get_result()->fetch_assoc();$st->close();}
+$clients=$conn->query("SELECT id,name FROM clients ORDER BY name")->fetch_all(MYSQLI_ASSOC);$services=$conn->query("SELECT id,name,duration,price FROM services WHERE status='Active' ORDER BY name")->fetch_all(MYSQLI_ASSOC);$staff=$conn->query("SELECT id,name FROM staff WHERE status='Active' ORDER BY name")->fetch_all(MYSQLI_ASSOC);
+$rows=$conn->query("SELECT a.*,c.name client,s.name service,st.name stylist FROM appointments a JOIN clients c ON c.id=a.client_id JOIN services s ON s.id=a.service_id JOIN staff st ON st.id=a.staff_id ORDER BY a.appointment_date DESC,a.start_time DESC LIMIT 150")->fetch_all(MYSQLI_ASSOC);
+require __DIR__.'/../includes/layout_start.php';?>
+<div class="panel mb-4"><div class="panel-head"><h5><?= $edit?'Edit':'Book'?> Appointment</h5><?php if($edit):?><a class="btn btn-sm btn-ghost" href="appointments.php">Cancel</a><?php endif;?></div><form method="post" class="p-3"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>">
+<div class="row g-3"><div class="col-md-4"><label class="form-label">Client</label><select name="client_id" class="form-select" required><option value="">Select</option><?php foreach($clients as $x):?><option value="<?=$x['id']?>" <?=($edit['client_id']??'')==$x['id']?'selected':''?>><?=e($x['name'])?></option><?php endforeach;?></select></div>
+<div class="col-md-4"><label class="form-label">Service</label><select name="service_id" class="form-select" required><?php foreach($services as $x):?><option value="<?=$x['id']?>" <?=($edit['service_id']??'')==$x['id']?'selected':''?>><?=e($x['name'])?> — Rs. <?=number_format($x['price'])?></option><?php endforeach;?></select></div>
+<div class="col-md-4"><label class="form-label">Stylist</label><select name="staff_id" class="form-select" required><?php foreach($staff as $x):?><option value="<?=$x['id']?>" <?=($edit['staff_id']??'')==$x['id']?'selected':''?>><?=e($x['name'])?></option><?php endforeach;?></select></div>
+<div class="col-md-4"><label class="form-label">Date</label><input type="date" name="appointment_date" class="form-control" min="<?=date('Y-m-d')?>" value="<?=e($edit['appointment_date']??date('Y-m-d'))?>" required></div>
+<div class="col-md-4"><label class="form-label">Start Time</label><input type="time" name="start_time" class="form-control" value="<?=e($edit['start_time']??'09:00')?>" required></div>
+<div class="col-md-4"><label class="form-label">Status</label><select name="status" class="form-select"><?php foreach(['pending','confirmed','completed','cancelled','rescheduled'] as $s):?><option <?=($edit['status']??'pending')===$s?'selected':''?>><?=$s?></option><?php endforeach;?></select></div>
+<div class="col-12"><label class="form-label">Notes</label><textarea name="notes" class="form-control"><?=e($edit['notes']??'')?></textarea></div></div><button class="btn btn-primary-custom mt-3">Save Appointment</button></form></div>
+<div class="panel"><div class="panel-head"><h5>Appointment Records</h5></div><div class="table-responsive"><table class="table table-salon"><thead><tr><th>Date</th><th>Time</th><th>Client</th><th>Service</th><th>Stylist</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+<?php foreach($rows as $r):?><tr><td><?=e($r['appointment_date'])?></td><td><?=e(date('h:i A',strtotime($r['start_time'])))?></td><td><?=e($r['client'])?></td><td><?=e($r['service'])?></td><td><?=e($r['stylist'])?></td><td><?=e(ucfirst($r['status']))?></td><td><a class="btn btn-sm btn-ghost" href="?id=<?=$r['id']?>"><i class="bi bi-pencil"></i></a><?php if($r['status']!=='cancelled'):?><form method="post" class="d-inline" onsubmit="return confirm('Cancel appointment?')"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?=$r['id']?>"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-x"></i></button></form><?php endif;?></td></tr><?php endforeach;?></tbody></table></div></div>
+<?php require __DIR__.'/../includes/layout_end.php';?>

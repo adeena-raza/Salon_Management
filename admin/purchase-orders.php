@@ -1,0 +1,1 @@
+<?php $module='purchase-orders'; $allowed_roles=['admin']; require __DIR__.'/module.php'; ?>

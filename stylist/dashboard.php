@@ -1,0 +1,10 @@
+<?php
+require_once __DIR__.'/../includes/auth.php';require_once __DIR__.'/../config/database.php';require_role(['stylist']);$user=session_user();$page_title='Stylist Dashboard';
+$query="SELECT a.*,c.name client,s.name service,st.name stylist FROM appointments a JOIN clients c ON c.id=a.client_id JOIN services s ON s.id=a.service_id JOIN staff st ON st.id=a.staff_id WHERE a.appointment_date>=CURDATE() AND a.staff_id=(SELECT id FROM staff WHERE user_id=? LIMIT 1) ORDER BY a.appointment_date,a.start_time LIMIT 30";
+$q=$conn->prepare($query);$uid=(int)$user['id'];$q->bind_param('i',$uid);$q->execute();$rows=$q->get_result()->fetch_all(MYSQLI_ASSOC);$q->close();
+require __DIR__.'/../includes/layout_start.php';?>
+<div class="dashboard-hero mb-4"><div><span class="eyebrow">ELEGANCE SALON · STUDIO</span><h2>Welcome, <?=e($user["name"])?>.</h2><p>Your appointments, schedule and salon work — organized in one focused workspace.</p></div><div class="hero-icon"><i class="bi bi-stars"></i></div></div>
+<div class="row g-3 mb-4"><div class="col-sm-6 col-xl-3"><div class="stat-card"><div><div class="stat-label">Upcoming Appointments</div><div class="stat-value"><?=count($rows)?></div></div></div></div>
+<div class="col-sm-6 col-xl-3"><div class="stat-card"><div><div class="stat-label">Role</div><div class="stat-value" style="font-size:1.5rem"><?=e(ucfirst($user['role']))?></div></div></div></div></div>
+<div class="panel"><div class="panel-head"><h5>Upcoming Appointments</h5><a href="../admin/appointments.php" class="btn btn-sm btn-ghost">Manage</a></div><div class="table-responsive"><table class="table table-salon"><thead><tr><th>Date</th><th>Time</th><th>Client</th><th>Service</th><th>Stylist</th><th>Status</th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><?=e($r['appointment_date'])?></td><td><?=e(date('h:i A',strtotime($r['start_time'])))?></td><td><?=e($r['client'])?></td><td><?=e($r['service'])?></td><td><?=e($r['stylist'])?></td><td><?=e(ucfirst($r['status']))?></td></tr><?php endforeach;?></tbody></table></div></div>
+<?php require __DIR__.'/../includes/layout_end.php';?>

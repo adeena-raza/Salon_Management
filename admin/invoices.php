@@ -1,0 +1,17 @@
+<?php
+require_once __DIR__.'/../includes/auth.php';require_once __DIR__.'/../config/database.php';require_role(['admin','receptionist']);
+$page_title='Invoices'; $id=(int)($_GET['id']??0);
+if($_SERVER['REQUEST_METHOD']==='POST'){if(!verify_csrf($_POST['csrf_token']??'')){set_flash('danger','Security check failed.');header('Location: invoices.php');exit;}
+$client=(int)$_POST['client_id'];$appt=(int)($_POST['appointment_id']??0);$subtotal=(float)$_POST['subtotal'];$discount=(float)$_POST['discount'];$tax=(float)$_POST['tax'];$total=max(0,$subtotal-$discount+$tax);$status=$_POST['status'];$num='INV-'.date('Ym').'-'.str_pad((string)(rand(1,9999)),4,'0',STR_PAD_LEFT);
+$st=$conn->prepare("INSERT INTO invoices(client_id,appointment_id,invoice_number,invoice_date,subtotal,discount,tax,total,status) VALUES(?,?,?,CURDATE(),?,?,?,?,?)");$st->bind_param('iisdddds',$client,$appt,$num,$subtotal,$discount,$tax,$total,$status);$st->execute();$st->close();set_flash('success',"Invoice $num created.");header('Location: invoices.php');exit;}
+$clients=$conn->query("SELECT id,name FROM clients ORDER BY name")->fetch_all(MYSQLI_ASSOC);$rows=$conn->query("SELECT i.*,c.name client FROM invoices i JOIN clients c ON c.id=i.client_id ORDER BY i.id DESC LIMIT 150")->fetch_all(MYSQLI_ASSOC);
+require __DIR__.'/../includes/layout_start.php';?>
+<div class="panel mb-4"><div class="panel-head"><h5>Create Invoice</h5></div><form method="post" class="p-3"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><div class="row g-3">
+<div class="col-md-4"><label class="form-label">Client</label><select name="client_id" class="form-select" required><?php foreach($clients as $c):?><option value="<?=$c['id']?>"><?=e($c['name'])?></option><?php endforeach;?></select></div>
+<div class="col-md-3"><label class="form-label">Appointment ID</label><input name="appointment_id" type="number" class="form-control"></div>
+<div class="col-md-2"><label class="form-label">Subtotal</label><input name="subtotal" type="number" step="0.01" class="form-control" required></div>
+<div class="col-md-2"><label class="form-label">Discount</label><input name="discount" type="number" step="0.01" value="0" class="form-control"></div>
+<div class="col-md-2"><label class="form-label">Tax</label><input name="tax" type="number" step="0.01" value="0" class="form-control"></div>
+<div class="col-md-3"><label class="form-label">Status</label><select name="status" class="form-select"><option>Draft</option><option>Issued</option><option>Paid</option><option>Cancelled</option></select></div></div><button class="btn btn-primary-custom mt-3">Create Invoice</button></form></div>
+<div class="panel"><div class="panel-head"><h5>Invoice History</h5></div><div class="table-responsive"><table class="table table-salon"><thead><tr><th>Invoice</th><th>Client</th><th>Date</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><?=e($r['invoice_number'])?></td><td><?=e($r['client'])?></td><td><?=e($r['invoice_date'])?></td><td>Rs. <?=number_format($r['subtotal'],2)?></td><td><?=number_format($r['discount'],2)?></td><td><?=number_format($r['tax'],2)?></td><td><strong>Rs. <?=number_format($r['total'],2)?></strong></td><td><?=e($r['status'])?></td><td><button onclick="window.print()" class="btn btn-sm btn-ghost">Print</button></td></tr><?php endforeach;?></tbody></table></div></div>
+<?php require __DIR__.'/../includes/layout_end.php';?>
