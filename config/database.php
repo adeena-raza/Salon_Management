@@ -1,39 +1,58 @@
+
 <?php
-// ============================================================
-// config/database.php
-// Elegance Salon — Database Connection
-// Uses MySQLi. Include this file on every PHP page.
-// ============================================================
+// Elegance Salon - Database Connection
 
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');           // XAMPP default: empty password
-define('DB_NAME', 'management');
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_USER', getenv('DB_USER') ?: 'root');
+define('DB_PASS', getenv('DB_PASS') ?: '');
+define('DB_NAME', getenv('DB_NAME') ?: 'management');
+define('DB_PORT', (int)(getenv('DB_PORT') ?: 3306));
 
-// Make database failures readable instead of exposing a raw PHP fatal error.
+$useSsl = strtolower(getenv('DB_SSL') ?: 'false') === 'true';
+
 if (!class_exists('mysqli')) {
-    error_log('Elegance Salon: mysqli PHP extension is not enabled.');
-    die('<div style="font-family:sans-serif;max-width:720px;margin:40px auto;padding:24px;color:#7a1f1f;background:#fff8f8;border:1px solid #e8caca;border-radius:12px;">
-        <h2>PHP MySQL Support Is Not Enabled</h2>
-        <p>Please enable the <code>mysqli</code> extension in the PHP installation used by XAMPP, then restart Apache.</p>
-    </div>');
+    error_log('Elegance Salon: mysqli extension is not enabled.');
+    die('Database service is temporarily unavailable.');
 }
 
-// Avoid mysqli throwing an uncaught exception before we can show a useful message.
 mysqli_report(MYSQLI_REPORT_OFF);
 
-// Create connection
-$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+$conn = mysqli_init();
 
-// Check connection
-if ($conn->connect_errno) {
-    error_log('Elegance Salon database connection failed: ' . $conn->connect_error);
-    die('<div style="font-family:sans-serif;max-width:720px;margin:40px auto;padding:24px;color:#7a1f1f;background:#fff8f8;border:1px solid #e8caca;border-radius:12px;">
-        <h2>Database Connection Failed</h2>
-        <p>Make sure XAMPP MySQL is running and the <code>management</code> database has been imported in phpMyAdmin.</p>
-    </div>');
+if (!$conn) {
+    error_log('Elegance Salon: Failed to initialize MySQLi.');
+    die('Database service is temporarily unavailable.');
 }
 
-// Set character encoding
-$conn->set_charset('utf8mb4');
+$flags = 0;
 
+if ($useSsl) {
+    if (!extension_loaded('openssl')) {
+        error_log('Elegance Salon: OpenSSL extension is not enabled.');
+        die('Secure database connection is unavailable.');
+    }
+
+    $caFile = '/etc/ssl/certs/ca-certificates.crt';
+
+    $conn->options(MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, true);
+    $conn->ssl_set(null, null, $caFile, null, null);
+
+    $flags = MYSQLI_CLIENT_SSL;
+}
+
+$connected = $conn->real_connect(
+    DB_HOST,
+    DB_USER,
+    DB_PASS,
+    DB_NAME,
+    DB_PORT,
+    null,
+    $flags
+);
+
+if (!$connected) {
+    error_log('Elegance Salon DB connection failed: ' . $conn->connect_error);
+    die('Database connection failed. Please try again later.');
+}
+
+$conn->set_charset('utf8mb4');
