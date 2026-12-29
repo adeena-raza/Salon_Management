@@ -1,0 +1,45 @@
+/* ============================================================
+   Elegance Salon Management System - Frontend Prototype
+   File : css/responsive.css
+   Role : Responsive behaviour for public + dashboard areas
+   ============================================================ */
+
+/* ---------- Large screens - hide hamburger ---------- */
+@media (min-width: 992px) {
+  .sidebar-overlay-btn { display: none !important; }
+}
+
+/* ---------- Tablet & below ---------- */
+@media (max-width: 991.98px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.show-sidebar { transform: translateX(0); box-shadow: 20px 0 60px rgba(0,0,0,.25); }
+  .dash-main { margin-left: 0; }
+  section { padding: 56px 0; }
+  .hero { min-height: 72vh; }
+  .page-hero { padding: 72px 0 52px; }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 767.98px) {
+  body { font-size: 14px; }
+  .hero h1 { font-size: 2.1rem; }
+  .hero .btn { width: 100%; margin: .3rem 0; }
+  .dash-content { padding: 1rem; }
+  .topbar { padding: .6rem .9rem; }
+  .topbar .user-chip .chip-text { display: none; }
+  .toolbar .form-control, .toolbar .form-select { max-width: 100%; flex: 1 1 45%; }
+  .stat-card { padding: 1rem; }
+  .stat-card .stat-value { font-size: 1.3rem; }
+  .cal-cell { min-height: 64px; font-size: .72rem; }
+  .invoice-sheet { padding: 1.3rem; }
+  .footer { text-align: center; }
+  .cta-band { padding: 2.2rem 1.4rem; }
+  .login-card { padding: 1.8rem; }
+}
+
+/* ---------- Small phones ---------- */
+@media (max-width: 420px) {
+  .card-salon .card-img-top { height: 180px; }
+  .sec-head h2 { font-size: 1.6rem; }
+  .bar-row { grid-template-columns: 80px 1fr 52px; }
+}
